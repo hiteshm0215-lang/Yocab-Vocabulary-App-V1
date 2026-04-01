@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    NOTE: The <head> section is never visible on screen.
+    It contains settings and instructions FOR the browser.
+    Think of it as the "backstage" of your app.
+  -->
+
+  <meta charset="UTF-8" />
+  <!-- NOTE: UTF-8 means your app can display any character — emojis, accents, etc. -->
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- NOTE: This line is CRITICAL for mobile. Without it, iPhones zoom out and
+       show a tiny desktop-sized page. This tells the browser: "fit to the screen width." -->
+
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <!-- NOTE: These two lines are PWA magic. They tell Safari on iPhone:
+       "When someone adds this to their home screen, run it like a full app —
+       hide the browser bar so it looks native." -->
+
+  <title>Yocab</title>
+
+  <!-- NOTE: This line connects the manifest file we just made.
+       The browser reads it to know the app's name, colors, and icon. -->
+  <link rel="manifest" href="manifest.json" />
+
+  <style>
+    /*
+      NOTE: Everything inside <style> tags is CSS.
+      CSS uses "selectors" to target HTML elements, then sets properties.
+      Format is always:  selector { property: value; }
+      The * selector means "apply to EVERYTHING on the page."
+    */
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      /* NOTE: box-sizing: border-box means padding doesn't make elements
+         accidentally bigger than you intended. Always use this. */
+    }
+
+    :root {
+      /*
+        NOTE: :root is a special selector for the very top of the page.
+        We use it to define "CSS variables" — reusable values.
+        Variables start with -- and are used like: var(--color-bg)
+        This way, if we want to change the app's color scheme, we only
+        change it in ONE place here instead of 50 places throughout the file.
+      */
+      --color-bg: #fefdf9;
+      --color-surface: #ffffff;
+      --color-accent: #5b9ab5;
+      --color-accent-light: #7ab8d0;
+      --color-text: #1e2d40;
+      --color-text-muted: #6b7280;
+      --color-success: #5b9ab5;
+      --color-gold: #c9a96e;
+      --color-navy: #1e2d40;
+      --color-danger: #dc2626;
+      --color-border: #ece9e0;
+      --radius: 14px;
+      --shadow-card: 0 2px 12px rgba(0,0,0,0.07);
+      --shadow-glow: 0 0 0 3px rgba(91,154,181,0.2), 0 4px 20px rgba(91,154,181,0.18);
+      --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+      /*
+        NOTE: "body" targets the entire visible page area.
+        We set the background color, font, and text color here so every
+        element inherits them by default — like setting defaults in Python.
+      */
+      background-color: var(--color-bg);
+      background-image: radial-gradient(ellipse at 70% -10%, rgba(91,154,181,0.09) 0%, transparent 55%), radial-gradient(ellipse at 0% 80%, rgba(201,169,110,0.10) 0%, transparent 50%);
+      color: var(--color-text);
+      font-family: var(--font);
+      min-height: 100dvh;
+      /* NOTE: 100dvh = 100% of the visible screen height on mobile.
+         dvh is newer and handles iPhone's browser bar correctly. */
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ───── SCREENS ───── */
+    /*
+      NOTE: Our app has multiple "screens" (Home, Add Vocab, Flashcards, etc).
+      Instead of loading new pages, we show/hide <div> elements using JavaScript.
+      Every screen starts hidden (display: none), and JS turns on the active one.
+    */
+    .screen {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      padding: 24px 20px;
+      max-width: 480px;
+      width: 100%;
+      margin: 0 auto;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .screen.active {
+      /* NOTE: The "active" class is added by JavaScript to show a screen. */
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      /*
+        NOTE: @keyframes defines an animation.
+        "fadeIn" is just a name we made up — we reference it above with
+        animation: fadeIn 0.25s ease;
+        This fades each screen in when it becomes visible.
+      */
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ───── HOME SCREEN ───── */
+    .home-header {
+      margin-top: 48px;
+      margin-bottom: 32px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      justify-content: center;
+    }
+
+    .app-logo {
+      width: 180px;
+      height: auto;
+      /* NOTE: object-fit: contain makes sure the logo never gets stretched
+         or cropped — it scales down proportionally to fit the width. */
+      object-fit: contain;
+    }
+
+    /* app-title and app-subtitle replaced by logo image */
+
+    .sets-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .set-card {
+      background: var(--color-surface);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      cursor: pointer;
+      border: 1px solid var(--color-border);
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.2s, transform 0.15s;
+      /* NOTE: transition makes property changes animate smoothly.
+         Here, the border and scale animate when we hover/tap. */
+    }
+
+    .set-card:hover {
+      border-color: var(--color-accent);
+      box-shadow: var(--shadow-glow);
+      transform: translateY(-2px);
+    }
+
+    .set-card-name {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .set-card-count {
+      font-size: 13px;
+      color: var(--color-text-muted);
+      margin-top: 4px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--color-text-muted);
+      margin-top: 60px;
+      font-size: 15px;
+      line-height: 1.7;
+    }
+
+    .empty-state span {
+      font-size: 48px;
+      display: block;
+      margin-bottom: 16px;
+    }
+
+    /* ───── BUTTONS ───── */
+    .btn {
+      /*
+        NOTE: This is a reusable "class" for buttons.
+        In HTML we'll write <button class="btn btn-primary">...
+        Multiple classes can be applied to one element, separated by spaces.
+      */
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 24px;
+      border-radius: var(--radius);
+      font-size: 16px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.15s;
+      width: 100%;
+      text-align: center;
+    }
+
+    .btn:active {
+      /* NOTE: :active triggers when a button is being pressed/tapped. */
+      opacity: 0.8;
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--color-navy);
+      color: white;
+    }
+
+    .btn-secondary {
+      background: var(--color-surface);
+      color: var(--color-text);
+      border: 1px solid #e5e7eb;
+    }
+
+    .btn-danger {
+      background: transparent;
+      color: var(--color-danger);
+      border: 1px solid var(--color-danger);
+    }
+
+    .btn-sm {
+      padding: 8px 16px;
+      font-size: 14px;
+      width: auto;
+    }
+
+    .fab {
+      /*
+        NOTE: FAB = Floating Action Button — the big "+" button you see in
+        many mobile apps. We position it fixed to the bottom-right corner
+        so it stays there even when you scroll.
+      */
+      position: fixed;
+      bottom: 30px;
+      right: 24px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: var(--color-navy);
+      color: white;
+      font-size: 28px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(37, 99, 235, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s, box-shadow 0.2s;
+      z-index: 100;
+      /* NOTE: z-index controls layering. Higher = on top of other elements. */
+    }
+
+    .fab:active {
+      transform: scale(0.93);
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.2);
+    }
+
+    /* ───── TOP BAR ───── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .topbar-title {
+      font-size: 20px;
+      font-weight: 700;
+      flex: 1;
+    }
+
+    .back-btn {
+      background: none;
+      border: none;
+      color: var(--color-accent);
+      font-size: 22px;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    /* ───── FORMS ───── */
+    /*
+      NOTE: Forms are how users input data.
+      <input> is a single-line text box.
+      <textarea> is a multi-line text box.
+      We style them both to look consistent.
+    */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    input, textarea {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      color: var(--color-text);
+      font-size: 16px;
+      /* NOTE: font-size 16px on inputs prevents iPhone from auto-zooming when
+         you tap a text field — a very common mobile bug! */
+      padding: 14px 16px;
+      font-family: var(--font);
+      transition: border-color 0.2s;
+      outline: none;
+      width: 100%;
+    }
+
+    input:focus, textarea:focus {
+      /* NOTE: :focus triggers when a field is selected/active for typing. */
+      border-color: var(--color-accent);
+      box-shadow: 0 0 0 3px rgba(91,154,181,0.18);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    /* ───── VOCAB ENTRY LIST ───── */
+    .vocab-entry {
+      background: var(--color-surface);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 12px;
+      border: 1px solid #e5e7eb;
+      position: relative;
+    }
+
+    .vocab-entry-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .vocab-entry-num {
+      font-size: 12px;
+      color: var(--color-text-muted);
+      font-weight: 600;
+    }
+
+    .delete-entry-btn {
+      background: none;
+      border: none;
+      color: var(--color-danger);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    /* ───── SET DETAIL SCREEN ───── */
+    .set-detail-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .word-list {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .word-item {
+      background: var(--color-surface);
+      border-radius: 10px;
+      padding: 14px 16px;
+      border: 1px solid var(--color-border);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .word-term {
+      font-weight: 600;
+      font-size: 16px;
+    }
+
+    .word-def {
+      font-size: 14px;
+      color: var(--color-text-muted);
+      margin-top: 3px;
+    }
+
+    /* ───── FLASHCARD SCREEN ───── */
+    .flashcard-progress {
+      text-align: center;
+      font-size: 14px;
+      color: var(--color-text-muted);
+      margin-bottom: 20px;
+    }
+
+    .flashcard {
+      background: var(--color-surface);
+      border-radius: 24px;
+      padding: 40px 28px;
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      border: 1px solid #e5e7eb;
+      transition: transform 0.15s;
+      position: relative;
+      gap: 16px;
+    }
+
+    .flashcard:active {
+      transform: scale(0.98);
+      box-shadow: var(--shadow-glow);
+    }
+
+    .flashcard-hint {
+      font-size: 12px;
+      color: var(--color-text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .flashcard-word {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .flashcard-definition {
+      font-size: 18px;
+      color: var(--color-text-muted);
+      line-height: 1.5;
+      display: none;
+    }
+
+    .flashcard.flipped .flashcard-definition {
+      display: block;
+    }
+
+    .flashcard.flipped .flashcard-hint {
+      display: none;
+    }
+
+    .flashcard-nav {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    /* ───── MATCHING GAME SCREEN ───── */
+    .match-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      /* NOTE: grid-template-columns: 1fr 1fr means two equal columns.
+         "fr" = "fraction of available space". It's like saying 50% 50%. */
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .match-card {
+      background: var(--color-surface);
+      border-radius: 12px;
+      padding: 16px 12px;
+      min-height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 14px;
+      cursor: pointer;
+      border: 2px solid var(--color-border);
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.15s, background 0.15s;
+      line-height: 1.3;
+    }
+
+    .match-card.selected {
+      border-color: var(--color-accent);
+      background: rgba(91,154,181,0.12);
+    }
+
+    .match-card.matched {
+      border-color: var(--color-gold);
+      background: rgba(201,169,110,0.12);
+      cursor: default;
+      color: var(--color-navy);
+    }
+
+    .match-card.wrong {
+      border-color: var(--color-danger);
+      background: rgba(255, 107, 107, 0.15);
+      animation: shake 0.3s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .match-score {
+      text-align: center;
+      font-size: 14px;
+      color: var(--color-text-muted);
+      margin-bottom: 16px;
+    }
+
+    /* ───── IMPORT SCREEN ───── */
+    .import-option {
+      background: var(--color-surface);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 12px;
+      border: 1px solid #e5e7eb;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .import-option:hover {
+      border-color: var(--color-accent);
+    }
+
+    .import-option-title {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .import-option-desc {
+      font-size: 13px;
+      color: var(--color-text-muted);
+    }
+
+    .hidden {
+      display: none !important;
+      /* NOTE: !important overrides any other CSS rule for this property.
+         Use sparingly — it's a "force override" hammer. */
+    }
+
+    /* ───── TOAST NOTIFICATION ───── */
+    /*
+      NOTE: A "toast" is a small popup message that appears briefly then
+      disappears. Like a phone notification but inside the app.
+    */
+    .toast {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 12px 24px;
+      border-radius: 100px;
+      font-size: 14px;
+      font-weight: 500;
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 999;
+      white-space: nowrap;
+      border: 1px solid #334155;
+      pointer-events: none;
+      /* NOTE: pointer-events: none means you can't accidentally tap the toast. */
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+
+    /* ───── CARD FLIP ───── */
+    /*
+      NOTE: A 3D flip effect needs three layers:
+      1. .flip-container  — the outer box that defines the size
+      2. .flip-inner      — the element that actually rotates
+      3. .flip-front / .flip-back — the two faces
+
+      perspective: 1000px on the container creates the 3D depth effect.
+      transform-style: preserve-3d tells the browser to render children in 3D space.
+      backface-visibility: hidden hides a face when it's rotated away from you.
+      When we add the "flipped" class via JS, we rotate the inner 180deg
+      which swings the front away and brings the back into view.
+    */
+    .flip-container {
+      perspective: 1000px;
+      cursor: pointer;
+      border-radius: var(--radius);
+    }
+
+    .flip-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 90px;
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      border-radius: var(--radius);
+    }
+
+    .flip-container.flipped .flip-inner {
+      transform: rotateY(180deg);
+    }
+
+    .flip-front,
+    .flip-back {
+      position: absolute;
+      width: 100%;
+      min-height: 90px;
+      top: 0;
+      left: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-left: 6px solid var(--color-accent);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .flip-back {
+      transform: rotateY(180deg);
+      background: rgba(91,154,181,0.08);
+      border-left: 6px solid var(--color-gold);
+    }
+
+    .flip-front .set-card-name,
+    .flip-back .set-card-name {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .flip-back .set-card-name {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--color-text-muted);
+    }
+
+    .flip-hint {
+      font-size: 11px;
+      color: var(--color-text-muted);
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      margin-bottom: 6px;
+    }
+
+    /* ───── ACCENT DECORATIONS ───── */
+    .home-header {
+      position: relative;
+    }
+
+    /* Subtle horizontal rule with a blue dot in the center */
+    .header-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 28px 0;
+    }
+
+    .header-divider-line {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(to right, transparent, var(--color-border), transparent);
+    }
+
+    .header-divider-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--color-gold);
+      opacity: 0.8;
+    }
+
+    /* Accent left border on set cards */
+    .set-card {
+      border-left: 6px solid var(--color-accent) !important;
+    }
+
+    /* Section label above the sets list */
+    .sets-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--color-text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      margin-bottom: 12px;
+    }
+
+    /* Topbar accent line — already has border-bottom, make it blue-tinted */
+    .topbar {
+      border-bottom: 1.5px solid var(--color-border) !important;
+    }
+
+    /* Flashcard word accent */
+    .flashcard-word {
+      color: var(--color-accent);
+    }
+
+    /* Match card selected glow */
+    .match-card.selected {
+      box-shadow: var(--shadow-glow);
+    }
+
+  </style>
+</head>
+
+<body>
+
+  <!-- ═══════════════════════════════════════════
+    NOTE: Everything between <body> and </body> is
+    what the user sees. Each .screen div is one "page"
+    of the app. Only one is shown at a time.
+  ═══════════════════════════════════════════ -->
+
+  <!-- HOME SCREEN -->
+  <div class="screen active" id="screen-home">
+    <div class="home-header">
+      <img src="Yocab_Logo.png" alt="Yocab" class="app-logo" />
+    </div>
+
+    <div class="header-divider"><div class="header-divider-line"></div><div class="header-divider-dot"></div><div class="header-divider-line"></div></div>
+    <div class="sets-label" id="sets-label">My Sets</div>
+    <div class="sets-list" id="sets-list">
+      <!-- NOTE: This is empty on purpose. JavaScript will fill it in
+           by reading your saved vocab sets from localStorage. -->
+    </div>
+
+    <!-- Floating + button to create a new set -->
+    <button class="fab" id="btn-new-set" title="New vocab set">+</button>
+  </div>
+
+  <!-- NEW SET SCREEN (name the set, then add words) -->
+  <div class="screen" id="screen-new-set">
+    <div class="topbar">
+      <button class="back-btn" onclick="showScreen('home')">←</button>
+      <div class="topbar-title">New Vocab Set</div>
+    </div>
+
+    <div class="form-group">
+      <label for="set-name-input">Set Name</label>
+      <input type="text" id="set-name-input" placeholder="e.g. Spanish Chapter 3" />
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <label style="margin:0">Words</label>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-secondary btn-sm" id="btn-import-words">Import</button>
+        <button class="btn btn-secondary btn-sm" id="btn-add-word">+ Add</button>
+      </div>
+    </div>
+
+    <div id="vocab-entries">
+      <!-- NOTE: Word entry cards will be added here by JavaScript -->
+    </div>
+
+    <button class="btn btn-primary" id="btn-save-set" style="margin-top:16px;">Save Set</button>
+  </div>
+
+  <!-- SET DETAIL SCREEN (view a saved set & choose activity) -->
+  <div class="screen" id="screen-set-detail">
+    <div class="topbar">
+      <button class="back-btn" onclick="showScreen('home')">←</button>
+      <div class="topbar-title" id="detail-set-name">Set Name</div>
+      <button class="btn btn-danger btn-sm" id="btn-delete-set">Delete</button>
+    </div>
+
+    <div class="set-detail-actions">
+      <button class="btn btn-primary" id="btn-start-flashcards"><span style="font-size:15px">🃏</span> Flashcards</button>
+      <button class="btn btn-secondary" id="btn-start-matching"><span style="font-size:15px">🔗</span> Matching Game</button>
+    </div>
+
+    <div class="word-list" id="detail-word-list">
+      <!-- Word list shown here -->
+    </div>
+  </div>
+
+  <!-- FLASHCARD SCREEN -->
+  <div class="screen" id="screen-flashcards">
+    <div class="topbar">
+      <button class="back-btn" id="btn-back-from-flashcards">←</button>
+      <div class="topbar-title">Flashcards</div>
+    </div>
+
+    <div class="flashcard-progress" id="flashcard-progress">Card 1 of 10</div>
+
+    <div class="flashcard-outer" onclick="flipCard()">
+      <div class="flashcard" id="flashcard">
+        <div class="fc-front">
+          <div class="flashcard-hint">Tap to reveal definition</div>
+          <div class="flashcard-word" id="flashcard-word">Word</div>
+        </div>
+        <div class="fc-back">
+          <div class="flashcard-hint">Definition</div>
+          <div class="flashcard-definition" id="flashcard-definition">Definition</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flashcard-nav">
+      <button class="btn btn-secondary" id="btn-prev-card">← Prev</button>
+      <button class="btn btn-primary" id="btn-next-card">Next →</button>
+    </div>
+  </div>
+
+  <!-- MATCHING GAME SCREEN -->
+  <div class="screen" id="screen-matching">
+    <div class="topbar">
+      <button class="back-btn" id="btn-back-from-matching">←</button>
+      <div class="topbar-title">Matching Game</div>
+    </div>
+
+    <div class="match-score" id="match-score">Match each word to its definition</div>
+    <div class="match-grid" id="match-grid">
+      <!-- Cards generated by JS -->
+    </div>
+
+    <button class="btn btn-primary hidden" id="btn-new-match-game" style="margin-top:20px;">Play Again 🎉</button>
+  </div>
+
+  <!-- IMPORT SCREEN -->
+  <div class="screen" id="screen-import">
+    <div class="topbar">
+      <button class="back-btn" id="btn-back-from-import">←</button>
+      <div class="topbar-title">Import Words</div>
+    </div>
+
+    <div class="import-option" id="import-csv-option">
+      <div class="import-option-title">Upload CSV File</div>
+      <div class="import-option-desc">A spreadsheet file with two columns: word, definition</div>
+    </div>
+    <input type="file" id="csv-file-input" accept=".csv,.txt" class="hidden" />
+
+    <div style="margin-top: 20px;">
+      <label style="font-size:13px; color: var(--color-text-muted); text-transform:uppercase; letter-spacing:.8px; display:block; margin-bottom:8px;">Or paste text directly</label>
+      <textarea id="paste-input" placeholder="word, definition&#10;another word, its definition&#10;..." style="min-height:140px;"></textarea>
+      <button class="btn btn-primary" id="btn-parse-pasted" style="margin-top:10px;">Import Pasted Text</button>
+    </div>
+  </div>
+
+  <!-- Toast notification element -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /*
+      NOTE: Everything in <script> is JavaScript — the brains of the app.
+      JavaScript runs in the browser and can:
+      - Read and change HTML elements
+      - React to button taps
+      - Save and load data (using localStorage)
+      Like Python, JS has variables, functions, loops, and if/else.
+      Key differences from Python:
+        - Variables use  let  or  const  instead of just typing the name
+        - Code blocks use { } instead of indentation
+        - Lines end with ;  (optional but recommended)
+        - Functions look like:  function doSomething() { ... }
+    */
+
+
+    // ─── DATA STORAGE ───────────────────────────────────────────────────────
+    /*
+      NOTE: localStorage is like a little dictionary built into every browser.
+      It stores data as text (strings) and survives the app being closed.
+      Think of it like Python's  open('file.json', 'w')  but automatic.
+
+      We store ALL vocab sets as one JSON string under the key 'yocab_sets'.
+      JSON is just a way to turn a JavaScript object/array into text for storage.
+      JSON.stringify()  converts object → text (to save)
+      JSON.parse()      converts text → object (to load)
+    */
+
+    function loadSets() {
+      const raw = localStorage.getItem('yocab_sets');
+      return raw ? JSON.parse(raw) : [];
+      /*
+        NOTE: The ? : is a "ternary operator" — a one-line if/else.
+        "if raw exists, parse it; otherwise return an empty array []"
+        Same as Python:  return json.loads(raw) if raw else []
+      */
+    }
+
+    function saveSets(sets) {
+      localStorage.setItem('yocab_sets', JSON.stringify(sets));
+    }
+
+
+    // ─── SCREEN NAVIGATION ──────────────────────────────────────────────────
+    /*
+      NOTE: showScreen() is the function that switches between "pages".
+      It removes the "active" class from all screens, then adds it to
+      the one you want. CSS does the rest (active screens have display:flex).
+    */
+
+    function showScreen(name) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      /*
+        NOTE: document.querySelectorAll('.screen') finds every element with
+        the class "screen" — similar to Python's list comprehension finding
+        items matching a condition.
+        .forEach() loops through each one — like Python's  for s in screens:
+        classList.remove('active') removes the CSS class that makes it visible.
+      */
+      document.getElementById('screen-' + name).classList.add('active');
+      window.scrollTo(0, 0);
+      // NOTE: Scroll to top when switching screens, like a real app.
+    }
+
+
+    // ─── HOME SCREEN ────────────────────────────────────────────────────────
+
+    function handleCardTap(event, index) {
+      event.stopPropagation();
+      const container = document.getElementById('flip-' + index);
+      container.classList.toggle('flipped');
+    }
+
+    function flipBackCard(event, index) {
+      event.stopPropagation();
+      const container = document.getElementById('flip-' + index);
+      container.classList.remove('flipped');
+    }
+
+    function renderHome() {
+      const sets = loadSets();
+      const list = document.getElementById('sets-list');
+
+      if (sets.length === 0) {
+        list.innerHTML = `
+          <div class="empty-state">
+            <span>📚</span>
+            No vocab sets yet.<br>Tap <strong>+</strong> to create your first set.
+          </div>`;
+        /*
+          NOTE: innerHTML lets us set the HTML content inside an element.
+          The backtick string (\` \`) is a "template literal" — like Python's
+          f-strings. It can span multiple lines and embed variables with ${}.
+        */
+        return;
+      }
+
+      list.innerHTML = sets.map((set, i) => `
+        <div class="flip-container" id="flip-${i}">
+          <div class="flip-inner">
+            <div class="flip-front" onclick="handleCardTap(event, ${i})">
+              <div class="set-card-name">${set.name}</div>
+              <div class="set-card-count">${set.words.length} word${set.words.length !== 1 ? 's' : ''} &mdash; tap to preview</div>
+            </div>
+            <div class="flip-back" onclick="openSet(${i})" ondblclick="flipBackCard(event,${i})">
+              <div class="flip-hint">First 3 words</div>
+              ${set.words.slice(0,3).map(w => `<div class="set-card-name">${w.word}</div>`).join('')}
+              <div style="display:flex;justify-content:space-between;margin-top:8px;">
+                <span class="set-card-count" onclick="flipBackCard(event,${i})">← Back</span>
+                <span class="set-card-count" onclick="openSet(${i})">Open →</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+      /*
+        NOTE: .map() transforms an array into a new array.
+        Here it converts each set object into an HTML string.
+        .join('') stitches all those strings together with no separator.
+        Same idea as Python:  ''.join([f'<div>{s.name}</div>' for s in sets])
+      */
+    }
+
+
+    // ─── CREATE / EDIT SET SCREEN ────────────────────────────────────────────
+
+    let tempWords = [];
+    // NOTE: This array temporarily holds words while the user is building a set.
+    // It gets cleared every time they start a new set.
+
+    function startNewSet() {
+      tempWords = [];
+      document.getElementById('set-name-input').value = '';
+      document.getElementById('vocab-entries').innerHTML = '';
+      addWordEntry(); // Start with one blank entry
+      showScreen('new-set');
+    }
+
+    function addWordEntry(word = '', definition = '') {
+      /*
+        NOTE: Default parameter values  word = ''  mean "if no value is
+        passed in, use an empty string." Same as Python's def func(word=''):
+      */
+      const index = tempWords.length;
+      tempWords.push({ word, definition });
+
+      const container = document.getElementById('vocab-entries');
+      const div = document.createElement('div');
+      // NOTE: createElement creates a new HTML element in memory (not on screen yet).
+      div.className = 'vocab-entry';
+      div.id = 'entry-' + index;
+      div.innerHTML = `
+        <div class="vocab-entry-header">
+          <span class="vocab-entry-num">Word ${index + 1}</span>
+          <button class="delete-entry-btn" onclick="deleteEntry(${index})">✕</button>
+        </div>
+        <div class="form-group">
+          <input type="text" placeholder="Word or term"
+            value="${word}"
+            oninput="updateWord(${index}, 'word', this.value)" />
+        </div>
+        <div class="form-group">
+          <textarea placeholder="Definition"
+            oninput="updateWord(${index}, 'def', this.value)">${definition}</textarea>
+        </div>
+      `;
+      container.appendChild(div);
+      // NOTE: appendChild adds the element to the end of the container.
+    }
+
+    function updateWord(index, field, value) {
+      // NOTE: Called every time the user types in a word or definition input.
+      if (field === 'word') tempWords[index].word = value;
+      else tempWords[index].definition = value;
+    }
+
+    function deleteEntry(index) {
+      const el = document.getElementById('entry-' + index);
+      if (el) el.remove();
+      tempWords[index] = null;
+      // NOTE: We set it to null instead of removing it so the other indexes
+      // don't shift — the remaining entries still reference their correct index.
+    }
+
+    function saveSet() {
+      const name = document.getElementById('set-name-input').value.trim();
+      if (!name) { showToast('Please give your set a name'); return; }
+
+      const words = tempWords.filter(w => w && w.word.trim());
+      /*
+        NOTE: .filter() keeps only items where the condition is true.
+        This removes null entries (deleted words) and entries with empty word fields.
+        Like Python:  [w for w in temp_words if w and w['word'].strip()]
+      */
+      if (words.length < 2) { showToast('Add at least 2 words'); return; }
+
+      const sets = loadSets();
+      sets.push({ name, words });
+      saveSets(sets);
+      showToast('Set saved! 🎉');
+      renderHome();
+      showScreen('home');
+    }
+
+
+    // ─── SET DETAIL ──────────────────────────────────────────────────────────
+
+    let currentSetIndex = null;
+    // NOTE: This remembers WHICH set the user opened, so flashcards/matching know which words to use.
+
+    function openSet(index) {
+      currentSetIndex = index;
+      const sets = loadSets();
+      const set = sets[index];
+
+      document.getElementById('detail-set-name').textContent = set.name;
+
+      const wordList = document.getElementById('detail-word-list');
+      wordList.innerHTML = set.words.map(w => `
+        <div class="word-item">
+          <div>
+            <div class="word-term">${w.word}</div>
+            <div class="word-def">${w.definition}</div>
+          </div>
+        </div>
+      `).join('');
+
+      showScreen('set-detail');
+    }
+
+    function deleteCurrentSet() {
+      const sets = loadSets();
+      sets.splice(currentSetIndex, 1);
+      // NOTE: splice(index, 1) removes 1 item at the given index — like Python's del list[i]
+      saveSets(sets);
+      renderHome();
+      showScreen('home');
+      showToast('Set deleted');
+    }
+
+
+    // ─── FLASHCARDS ──────────────────────────────────────────────────────────
+
+    let flashcardWords = [];
+    let currentCardIndex = 0;
+
+    function startFlashcards() {
+      const sets = loadSets();
+      flashcardWords = [...sets[currentSetIndex].words];
+      /*
+        NOTE: The spread operator [...arr] creates a COPY of the array.
+        We copy it so we can shuffle it without changing the saved data.
+        Like Python's  list.copy()
+      */
+      shuffleArray(flashcardWords);
+      currentCardIndex = 0;
+      showCard();
+      showScreen('flashcards');
+    }
+
+    function showCard() {
+      const card = document.getElementById('flashcard');
+      card.classList.remove('flipped');
+      // Small delay so removal animates cleanly between cards
+      setTimeout(() => {
+      const w = flashcardWords[currentCardIndex];
+      document.getElementById('flashcard-definition').textContent = w.definition;
+      document.getElementById('flashcard-progress').textContent =
+        `Card ${currentCardIndex + 1} of ${flashcardWords.length}`;
+      }, 50);
+    }
+
+    function flipCard() {
+      document.getElementById('flashcard').classList.toggle('flipped');
+      // NOTE: toggle adds the class if missing, removes it if present.
+    }
+
+
+    // ─── MATCHING GAME ───────────────────────────────────────────────────────
+
+    let matchSelected = null;
+    // NOTE: Tracks which card was tapped first.
+    let matchedPairs = 0;
+
+    function startMatching() {
+      const sets = loadSets();
+      const allWords = sets[currentSetIndex].words;
+      const gameWords = [...allWords].sort(() => Math.random() - 0.5).slice(0, 6);
+      /*
+        NOTE: .sort(() => Math.random() - 0.5) shuffles an array randomly.
+        Math.random() gives a decimal between 0 and 1.
+        Subtracting 0.5 gives a random positive or negative number,
+        which tells sort() to randomly order elements.
+        .slice(0, 6) takes the first 6 items (max 6 pairs for a clean grid).
+      */
+
+      matchSelected = null;
+      matchedPairs = 0;
+
+      const grid = document.getElementById('match-grid');
+      document.getElementById('btn-new-match-game').classList.add('hidden');
+      document.getElementById('match-score').textContent = `Match each word to its definition`;
+
+      // Create word cards and definition cards, then shuffle together
+      const cards = [
+        ...gameWords.map((w, i) => ({ id: i, text: w.word, type: 'word' })),
+        ...gameWords.map((w, i) => ({ id: i, text: w.definition, type: 'def' }))
+      ];
+      shuffleArray(cards);
+
+      grid.innerHTML = cards.map((card, i) => `
+        <div class="match-card" id="match-card-${i}"
+          data-id="${card.id}" data-type="${card.type}"
+          onclick="selectMatchCard(${i})">
+          ${card.text}
+        </div>
+      `).join('');
+
+      showScreen('matching');
+    }
+
+    function selectMatchCard(index) {
+      const el = document.getElementById('match-card-' + index);
+      if (el.classList.contains('matched')) return;
+      // NOTE: Ignore taps on already-matched cards.
+
+      if (!matchSelected) {
+        matchSelected = { index, id: el.dataset.id, type: el.dataset.type };
+        el.classList.add('selected');
+        /*
+          NOTE: dataset gives access to  data-*  attributes on HTML elements.
+          data-id="3" becomes  el.dataset.id === "3"
+        */
+        return;
+      }
+
+      // Second card selected — check if it's a match
+      const first = matchSelected;
+      matchSelected = null;
+      el.classList.add('selected');
+
+      const firstEl = document.getElementById('match-card-' + first.index);
+
+      if (first.id === el.dataset.id && first.type !== el.dataset.type) {
+        // Correct match!
+        setTimeout(() => {
+          firstEl.classList.remove('selected');
+          el.classList.remove('selected');
+          firstEl.classList.add('matched');
+          el.classList.add('matched');
+          matchedPairs++;
+          /*
+            NOTE: setTimeout(fn, ms) runs a function after a delay in milliseconds.
+            500ms = 0.5 seconds. We delay so the user sees the "selected" state
+            before it changes to "matched".
+          */
+          const total = document.querySelectorAll('.match-card').length / 2;
+          if (matchedPairs === total) {
+            document.getElementById('match-score').textContent = '🎉 You matched them all!';
+            document.getElementById('btn-new-match-game').classList.remove('hidden');
+          }
+        }, 500);
+      } else {
+        // Wrong!
+        setTimeout(() => {
+          firstEl.classList.remove('selected', 'wrong');
+          el.classList.remove('selected', 'wrong');
+        }, 600);
+        firstEl.classList.add('wrong');
+        el.classList.add('wrong');
+      }
+    }
+
+
+    // ─── IMPORT ──────────────────────────────────────────────────────────────
+
+    function parsePastedText() {
+      const text = document.getElementById('paste-input').value.trim();
+      if (!text) { showToast('Nothing to import'); return; }
+
+      const lines = text.split('\n');
+      /*
+        NOTE: .split('\n') breaks a string into an array at every newline.
+        "apple, fruit\ncar, vehicle" → ["apple, fruit", "car, vehicle"]
+        Same as Python's  text.split('\n')
+      */
+      let imported = 0;
+
+      lines.forEach(line => {
+        const parts = line.split(',');
+        if (parts.length >= 2) {
+          const word = parts[0].trim();
+          const definition = parts.slice(1).join(',').trim();
+          // NOTE: slice(1).join(',') handles definitions that contain commas.
+          if (word) {
+            addWordEntry(word, definition);
+            imported++;
+          }
+        }
+      });
+
+      if (imported > 0) {
+        showToast(`Imported ${imported} words ✓`);
+        showScreen('new-set');
+      } else {
+        showToast('No valid lines found. Use: word, definition');
+      }
+    }
+
+    function parseCSVFile(file) {
+      const reader = new FileReader();
+      /*
+        NOTE: FileReader is a built-in browser API for reading files.
+        It reads asynchronously (in the background) — when done,
+        it calls the function we assign to reader.onload.
+        This is like Python's  with open(file) as f:  but non-blocking.
+      */
+      reader.onload = (e) => {
+        const text = e.target.result;
+        document.getElementById('paste-input').value = text;
+        parsePastedText();
+      };
+      reader.readAsText(file);
+    }
+
+
+    // ─── UTILITY FUNCTIONS ───────────────────────────────────────────────────
+
+    function shuffleArray(arr) {
+      // NOTE: Fisher-Yates shuffle — the standard way to randomly shuffle an array.
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+        // NOTE: [a, b] = [b, a] is "destructuring assignment" — swaps two values
+        // in one line. Like Python's  a, b = b, a
+      }
+    }
+
+    function showToast(message) {
+      // NOTE: Shows the small popup notification at the bottom.
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+
+    // ─── EVENT LISTENERS ─────────────────────────────────────────────────────
+    /*
+      NOTE: Event listeners "watch" for things happening — button clicks, file
+      selections, etc. When the event fires, they run a function.
+      el.addEventListener('click', myFunction)
+      is like saying: "when el is clicked, run myFunction"
+    */
+
+    document.getElementById('btn-new-set').addEventListener('click', startNewSet);
+    document.getElementById('btn-add-word').addEventListener('click', () => addWordEntry());
+    document.getElementById('btn-save-set').addEventListener('click', saveSet);
+    document.getElementById('btn-delete-set').addEventListener('click', deleteCurrentSet);
+    document.getElementById('btn-start-flashcards').addEventListener('click', startFlashcards);
+    document.getElementById('btn-start-matching').addEventListener('click', startMatching);
+    document.getElementById('btn-new-match-game').addEventListener('click', startMatching);
+
+    document.getElementById('btn-next-card').addEventListener('click', () => {
+      if (currentCardIndex < flashcardWords.length - 1) {
+        currentCardIndex++;
+        showCard();
+      } else {
+        showToast('Last card! 🎓');
+      }
+    });
+
+    document.getElementById('btn-prev-card').addEventListener('click', () => {
+      if (currentCardIndex > 0) {
+        currentCardIndex--;
+        showCard();
+      }
+    });
+
+    document.getElementById('btn-back-from-flashcards').addEventListener('click', () => {
+      openSet(currentSetIndex);
+    });
+
+    document.getElementById('btn-back-from-matching').addEventListener('click', () => {
+      openSet(currentSetIndex);
+    });
+
+    document.getElementById('btn-import-words').addEventListener('click', () => {
+      showScreen('import');
+    });
+
+    document.getElementById('btn-back-from-import').addEventListener('click', () => {
+      showScreen('new-set');
+    });
+
+    // CSV file upload
+    document.getElementById('import-csv-option').addEventListener('click', () => {
+      document.getElementById('csv-file-input').click();
+      // NOTE: .click() programmatically triggers a click on the hidden file input.
+      // This opens the file picker without showing an ugly default file button.
+    });
+
+    document.getElementById('csv-file-input').addEventListener('change', (e) => {
+      if (e.target.files[0]) parseCSVFile(e.target.files[0]);
+    });
+
+    document.getElementById('btn-parse-pasted').addEventListener('click', parsePastedText);
+
+
+    // ─── INIT ─────────────────────────────────────────────────────────────────
+    /*
+      NOTE: This is the very last thing that runs when the page loads.
+      It renders the home screen with any saved sets.
+      Think of it like Python's  if __name__ == '__main__':  block.
+    */
+    renderHome();
+
+    /*
+      NOTE: This block registers the service worker with the browser.
+      "register" means "hey browser, this file is in charge of offline caching."
+      We wrap it in an if-check because very old browsers don't support service workers.
+      navigator is a built-in object that represents the browser itself.
+    */
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./service-worker.js')
+        .then(() => console.log('Yocab: Service worker registered ✓'))
+        .catch(err => console.log('Yocab: Service worker error:', err));
+    }
+  </script>
+</body>
+</html>

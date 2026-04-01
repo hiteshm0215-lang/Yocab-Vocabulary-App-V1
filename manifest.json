@@ -1,0 +1,16 @@
+{
+  "name": "Yocab",
+  "short_name": "Yocab",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#2563eb",
+  "description": "Your personal vocabulary trainer",
+  "icons": [
+    {
+      "src": "Yocab_Logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
